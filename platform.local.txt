@@ -1,0 +1,12 @@
+# Tunnel R.A.T. — enable WiFi deauth/disassoc frame TX on esp32 core 3.3.13.
+#
+# Two parts, both required:
+#   1) -Wl,-zmuldefs   lets the linker accept the sketch's override of the
+#      strong SDK symbol ieee80211_raw_frame_sanity_check (sketch is linked
+#      before the core archive, so the sketch's version wins).
+#   2) -DTRAT_DEAUTH   tells the sketch to actually compile that override.
+#
+# Without this file the sketch still builds fine; deauth just reports "blocked".
+# IMPORTANT: restart the Arduino IDE after adding this file so it is picked up.
+compiler.c.elf.extra_flags=-Wl,-zmuldefs
+compiler.cpp.extra_flags=-DTRAT_DEAUTH

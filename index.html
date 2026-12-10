@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tunnel R.A.T. — Web Flasher</title>
+<script type="module" src="https://cdn.jsdelivr.net/npm/esp-web-tools@10/dist/web/install-button.js"></script>
+<style>
+  :root{ --accent:#ff3b3b; --bg:#0a0a0a; --fg:#e8e8e8; --dim:#888; }
+  *{box-sizing:border-box}
+  body{
+    margin:0; min-height:100vh; background:var(--bg); color:var(--fg);
+    font-family:"Courier New",monospace; display:flex; flex-direction:column; align-items:center;
+    background-image:url('rat_bg.png'); background-repeat:no-repeat; background-position:center 70px; background-size:170px;
+  }
+  .ov{ background:rgba(0,0,0,.78); width:100%; min-height:100vh; display:flex; flex-direction:column; align-items:center; padding:28px 18px; }
+  h1{ color:var(--accent); letter-spacing:6px; margin:6px 0 0; font-size:26px; text-align:center; }
+  .sub{ color:var(--dim); margin:4px 0 24px; text-align:center; }
+  .card{ border:1px solid var(--accent); border-radius:10px; padding:18px; margin:12px 0; max-width:620px; width:100%; background:rgba(0,0,0,.45); }
+  .card h2{ color:var(--accent); margin:0 0 8px; font-size:16px; letter-spacing:2px; }
+  ul{ margin:6px 0 0 18px; } li{ margin:4px 0; }
+  a{ color:var(--accent); }
+  .flash{ text-align:center; margin:26px 0; }
+  esp-web-install-button{ --esp-tools-button-color:#000; --esp-tools-button-text-color:#000; }
+  .btnwrap button{ background:var(--accent); color:#000; border:0; padding:14px 26px; font-size:16px; font-family:inherit; border-radius:8px; letter-spacing:2px; cursor:pointer; }
+  .note{ color:var(--dim); font-size:13px; }
+  code{ background:#1a1a1a; padding:1px 6px; border-radius:4px; color:var(--accent); }
+</style>
+</head>
+<body>
+<div class="ov">
+  <h1>TUNNEL R.A.T.</h1>
+  <div class="sub">LilyGO T-Embed CC1101 · ESP32-S3 · one-click web flasher</div>
+
+  <div class="flash">
+    <esp-web-install-button manifest="./manifest.json" class="btnwrap">
+      <button slot="activate">⚡ FLASH TUNNEL R.A.T.</button>
+      <span slot="unsupported">Your browser can't flash — use desktop <b>Chrome</b> or <b>Edge</b>.</span>
+      <span slot="not-allowed">Serial access was blocked — allow it and retry.</span>
+    </esp-web-install-button>
+    <p class="note">Desktop Chrome/Edge · plug the T-Embed in via USB-C · pick its serial port</p>
+  </div>
+
+  <div class="card">
+    <h2>HOW TO FLASH</h2>
+    <ul>
+      <li>Open this page in <b>Chrome</b> or <b>Edge</b> on a computer (WebSerial isn't in Safari/Firefox).</li>
+      <li>Plug the T-Embed CC1101 into USB-C.</li>
+      <li>Click <b>Flash Tunnel R.A.T.</b>, choose the device's serial port, and let it install.</li>
+      <li>If no port appears, hold <b>BOOT</b> while plugging in, then release.</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>WHAT'S INSIDE</h2>
+    <ul>
+      <li>Wi-Fi / BLE / Sub-GHz (CC1101) / nRF24 / NFC (PN532) / IR multitool</li>
+      <li>Live radar with selectable targets + Geiger-style audio tracking</li>
+      <li>Prowl (airspace counter-surveillance) &amp; Net Guard (LAN IDS)</li>
+      <li>Sub-GHz signal library, OOK decode, rolling-code analyzer (study tool)</li>
+      <li>NFC clone + UID emulation · IR universal remote &amp; code library</li>
+      <li>BadUSB (HID) · WebUI + SD file manager · captive-portal lab (study tool)</li>
+      <li>Wheel &amp; grid UI, themes, battery + RTC, on-device + web file browser</li>
+    </ul>
+  </div>
+
+  <div class="card">
+    <h2>NOTES</h2>
+    <p class="note">Transmit features (deauth, jam, replay, spam, BadUSB) sit behind an on-device ARM/consent screen. Deauth also needs the <code>platform.local.txt</code> linker flag (see repo) — off by default. Use only on networks and devices you own or are authorized to test.</p>
+  </div>
+
+  <div class="sub"><a href="https://github.com/CyberChuck01/TunnelRAT-TEmbed-CC1101">Source &amp; docs on GitHub →</a></div>
+</div>
+</body>
+</html>
