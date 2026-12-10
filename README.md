@@ -1,5 +1,12 @@
 # Tunnel R.A.T. — LilyGO T-Embed CC1101
 
+<p align="center"><img src="rat_bg.png" width="150" alt="Tunnel R.A.T."></p>
+
+<p align="center">
+  <a href="https://cyberchuck01.github.io/TunnelRAT-TEmbed-CC1101/"><img src="https://img.shields.io/badge/%E2%9A%A1_Web_Flasher-Flash_in_browser-ff3b3b?style=for-the-badge" alt="Web Flasher"></a>
+  <img src="https://img.shields.io/badge/MCU-ESP32--S3-333?style=for-the-badge" alt="ESP32-S3">
+</p>
+
 Custom ESP32-S3 firmware turning the **LilyGO T-Embed CC1101** into a branded RF / pentest multitool — part of the CyberChuck **Tunnel R.A.T.** family.
 
 ## ⚡ Flash it in your browser
