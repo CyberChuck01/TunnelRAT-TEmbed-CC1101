@@ -804,6 +804,59 @@ void textEntry(const char* prompt, char* out, int maxlen) {
   }
 }
 
+// ---- Saved Wi-Fi networks (NVS namespace "wknown", up to 8, ring buffer) ----
+void wifiSaveNetwork(const char* ssid, const char* pass){
+  if(!ssid || !ssid[0]) return;
+  prefs.begin("wknown", false);
+  int tot=prefs.getInt("n",0), m=tot>8?8:tot, slot=-1;
+  for(int i=0;i<m;i++){ if(prefs.getString(("s"+String(i)).c_str(),"")==ssid){ slot=i; break; } }
+  if(slot<0){ slot=tot%8; prefs.putInt("n", tot+1); }
+  prefs.putString(("s"+String(slot)).c_str(), ssid);
+  prefs.putString(("p"+String(slot)).c_str(), pass);
+  prefs.end();
+}
+bool wifiLoadPass(const char* ssid, char* out, size_t n){
+  prefs.begin("wknown", true);
+  int tot=prefs.getInt("n",0), m=tot>8?8:tot; bool found=false;
+  for(int i=0;i<m;i++){ if(prefs.getString(("s"+String(i)).c_str(),"")==ssid){ String p=prefs.getString(("p"+String(i)).c_str(),""); strncpy(out,p.c_str(),n-1); out[n-1]=0; found=true; break; } }
+  prefs.end(); return found;
+}
+int wifiLoadSaved(String* ssids, String* passes, int maxn){
+  prefs.begin("wknown", true);
+  int tot=prefs.getInt("n",0), m=tot>8?8:tot, n=0;
+  for(int i=0;i<m && n<maxn;i++){ String s=prefs.getString(("s"+String(i)).c_str(),""); if(s.length()){ ssids[n]=s; passes[n]=prefs.getString(("p"+String(i)).c_str(),""); n++; } }
+  prefs.end(); return n;
+}
+void wifiShowResult(const String& ssid);   // defined below
+void wifiSavedConnect(){
+  String ss[8], pp[8]; int n=wifiLoadSaved(ss,pp,8);
+  if(n==0){ canvas.fillSprite(TFT_BLACK); canvas.setTextColor(TFT_RED); canvas.setTextDatum(MC_DATUM); canvas.drawString("no saved networks",SCR_W/2,SCR_H/2); canvas.pushSprite(0,0); delay(1400); return; }
+  int sel=0; long lp=encoder.getPosition(); bool go=false;
+  while(true){ readEncoder(); long p=encoder.getPosition(); int d=p-lp; lp=p; if(d) sel=(sel+(d>0?1:n-1))%n;
+    canvas.fillSprite(theme.bg); canvas.setTextDatum(TL_DATUM); canvas.setTextColor(theme.accent); canvas.drawString("SAVED NETWORKS",6,6);
+    int top=sel<6?0:sel-5; for(int i=top;i<n&&i<top+6;i++){ canvas.setTextColor(i==sel?theme.hi:theme.text); canvas.drawString((i==sel?"> ":"  ")+ss[i].substring(0,16),6,30+(i-top)*18); }
+    canvas.setTextColor(theme.text); canvas.drawString("click=connect  back=exit",6,SCR_H-12); canvas.pushSprite(0,0);
+    if(selPressed()){go=true;break;} if(backPressed())return; delay(12);
+  }
+  if(!go) return;
+  canvas.fillSprite(TFT_BLACK); canvas.setTextColor(theme.text); canvas.setTextDatum(MC_DATUM); canvas.drawString("connecting...",SCR_W/2,SCR_H/2); canvas.pushSprite(0,0);
+  WiFi.mode(WIFI_STA); WiFi.begin(ss[sel].c_str(), pp[sel].c_str());
+  uint32_t t0=millis(); while(WiFi.status()!=WL_CONNECTED && millis()-t0<12000) delay(200);
+  wifiConnected=(WiFi.status()==WL_CONNECTED);
+  if(wifiConnected){ configTzTime("EST5EDT,M3.2.0,M11.1.0","pool.ntp.org","time.nist.gov"); timeSynced=true; }
+  wifiShowResult(ss[sel]);
+}
+void wifiShowResult(const String& ssid){
+  while(true){
+    readEncoder();
+    canvas.fillSprite(TFT_BLACK); canvas.setTextDatum(TL_DATUM);
+    canvas.setTextColor(wifiConnected?TFT_GREEN:TFT_RED); canvas.drawString(wifiConnected?"CONNECTED":"FAILED",6,6);
+    canvas.setTextColor(theme.text); canvas.drawString(ssid.substring(0,18),6,26);
+    if(wifiConnected){ canvas.drawString("IP:  "+WiFi.localIP().toString(),6,48); canvas.drawString("GW:  "+WiFi.gatewayIP().toString(),6,66); }
+    canvas.drawString("back=exit",6,SCR_H-12); canvas.pushSprite(0,0);
+    if(backPressed()) return; delay(20);
+  }
+}
 void wifiConnect() {
   canvas.fillSprite(TFT_BLACK); canvas.setTextColor(theme.text); canvas.setTextDatum(MC_DATUM);
   canvas.drawString("scanning...", SCR_W/2, SCR_H/2); canvas.pushSprite(0,0);
@@ -824,14 +877,20 @@ void wifiConnect() {
     if (backPressed()) return;
   }
   char pass[64] = "";
-  if (apList[sel].enc) textEntry("Wi-Fi password:", pass, 64);
+  bool known = apList[sel].enc && wifiLoadPass(apList[sel].ssid, pass, 64);   // auto-fill saved password
+  if (apList[sel].enc && !known) textEntry("Wi-Fi password:", pass, 64);
   canvas.fillSprite(TFT_BLACK); canvas.setTextColor(theme.text); canvas.setTextDatum(MC_DATUM);
-  canvas.drawString("connecting...", SCR_W/2, SCR_H/2); canvas.pushSprite(0,0);
+  canvas.drawString(known?"connecting (saved)...":"connecting...", SCR_W/2, SCR_H/2); canvas.pushSprite(0,0);
   WiFi.mode(WIFI_STA); WiFi.begin(apList[sel].ssid, pass);
   uint32_t t0 = millis();
   while (WiFi.status() != WL_CONNECTED && millis()-t0 < 12000) delay(200);
   wifiConnected = (WiFi.status() == WL_CONNECTED);
-  if (wifiConnected) { configTzTime("EST5EDT,M3.2.0,M11.1.0", "pool.ntp.org", "time.nist.gov"); timeSynced = true; }   // NTP clock
+  if (!wifiConnected && known) {                 // saved password failed (changed?) -> prompt once and retry
+    pass[0]=0; textEntry("Wi-Fi password:", pass, 64);
+    canvas.fillSprite(TFT_BLACK); canvas.setTextColor(theme.text); canvas.setTextDatum(MC_DATUM); canvas.drawString("connecting...", SCR_W/2, SCR_H/2); canvas.pushSprite(0,0);
+    WiFi.begin(apList[sel].ssid, pass); t0=millis(); while (WiFi.status()!=WL_CONNECTED && millis()-t0<12000) delay(200); wifiConnected=(WiFi.status()==WL_CONNECTED);
+  }
+  if (wifiConnected) { wifiSaveNetwork(apList[sel].ssid, pass); configTzTime("EST5EDT,M3.2.0,M11.1.0", "pool.ntp.org", "time.nist.gov"); timeSynced = true; }   // save creds + NTP clock
   while (true) {
     readEncoder();
     canvas.fillSprite(TFT_BLACK); canvas.setTextDatum(TL_DATUM);
@@ -960,22 +1019,22 @@ void runNetGuard() {
 
 void runPortalLab();   // educational captive-portal lab (defined with the WebUI below)
 void runWifi() {
-  const char* items[] = { "Scan APs", "Sniff clients", "Connect to AP", "Net scan (ports)",
+  const char* items[] = { "Scan APs", "Sniff clients", "Connect to AP", "Saved nets", "Net scan (ports)",
                           "Net Guard (IDS)", "Deauth  (TX)", "Beacon spam (TX)", "Portal lab (edu)" };
-  const int N = 8; int idx = 0; long lp = encoder.getPosition();
+  const int N = 9; int idx = 0; long lp = encoder.getPosition();
   WiFi.mode(WIFI_STA);
   while (true) {
     readEncoder(); long p = encoder.getPosition(); int d = p-lp; lp = p;
     if (d) idx = (idx + (d>0?1:N-1)) % N;
     canvas.fillSprite(theme.bg); canvas.setTextDatum(TL_DATUM);
     canvas.setTextColor(theme.accent); canvas.drawString("WI-FI", 10, 4);
-    for (int i=0;i<N;i++){ canvas.setTextColor(i==idx?theme.hi:((i==5||i==6)?TFT_RED:theme.text));
-      canvas.drawString((i==idx?"> ":"  ")+String(items[i]), 10, 20+i*18); }
+    for (int i=0;i<N;i++){ canvas.setTextColor(i==idx?theme.hi:((i==6||i==7)?TFT_RED:theme.text));
+      canvas.drawString((i==idx?"> ":"  ")+String(items[i]), 10, 18+i*17); }
     canvas.pushSprite(0,0);
     if (selPressed()) {
       if (idx==0) wifiScanAPs(); else if (idx==1) wifiSniffClients();
-      else if (idx==2) wifiConnect(); else if (idx==3) netScan(); else if (idx==4) runNetGuard();
-      else if (idx==5) wifiDeauth(); else if (idx==6) wifiBeaconSpam(); else runPortalLab();
+      else if (idx==2) wifiConnect(); else if (idx==3) wifiSavedConnect(); else if (idx==4) netScan(); else if (idx==5) runNetGuard();
+      else if (idx==6) wifiDeauth(); else if (idx==7) wifiBeaconSpam(); else runPortalLab();
       lp = encoder.getPosition();
       if (!wifiConnected) WiFi.mode(WIFI_STA);     // keep the link if we just connected
     }
